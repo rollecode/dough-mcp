@@ -1,5 +1,8 @@
 # Changelog
 
+n### 2.0.1: 2026-12-08
+
+* Fix leaked connections hanging the server
 ### 2.0.0: 2026-10-01
 
 * Take the tools from the Dough instance's own `/mcp` instead of keeping a copy here, so every tool and field the instance has is available and none can fall behind

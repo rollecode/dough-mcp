@@ -1,6 +1,6 @@
 {
   "name": "dough-mcp",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "MCP server for the Dough personal finance app - every tool of the Dough instance it points at, over stdio (Claude Code) or a remote HTTP transport (claude.ai connector)",
   "type": "module",
   "bin": {
@@ -12,6 +12,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
+    "test": "node --test",
     "serve": "node auth-server.cjs",
     "set-password": "node set-password.cjs"
   },
