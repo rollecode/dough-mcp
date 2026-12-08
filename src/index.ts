@@ -51,6 +51,9 @@ function buildServer(): Server {
   const server = new Server({ name: "dough-mcp", version: VERSION }, { capabilities: { tools: {} } });
   let instance: Promise<Client> | null = null;
   const remote = () => (instance ??= connectInstance().catch((e) => { instance = null; throw e; }));
+  server.onclose = () => {
+    instance?.then((client) => client.close()).catch(() => {});
+  };
 
   server.setRequestHandler(ListToolsRequestSchema, async (request) => (await remote()).listTools(request.params));
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -67,6 +70,10 @@ function buildServer(): Server {
 // binds loopback only and refuses anything routable.
 const LOCAL_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);
 
+// Clients rarely end a session themselves, so an idle one is closed here or it
+// stays in memory for good.
+const SESSION_IDLE_MS = Number(process.env.SESSION_IDLE_MS) || 24 * 3600 * 1000;
+
 async function serveHttp(host: string, port: number): Promise<void> {
   if (!LOCAL_HOSTS.has(host)) {
     throw new Error(
@@ -75,13 +82,13 @@ async function serveHttp(host: string, port: number): Promise<void> {
     );
   }
 
-  const sessions = new Map<string, StreamableHTTPServerTransport>();
+  const sessions = new Map<string, { transport: StreamableHTTPServerTransport; seen: number }>();
 
   async function openSession(): Promise<StreamableHTTPServerTransport> {
     const transport: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
       onsessioninitialized: (id: string) => {
-        sessions.set(id, transport);
+        sessions.set(id, { transport, seen: Date.now() });
       },
     });
     transport.onclose = () => {
@@ -90,6 +97,15 @@ async function serveHttp(host: string, port: number): Promise<void> {
     await buildServer().connect(transport);
     return transport;
   }
+
+  setInterval(() => {
+    const cutoff = Date.now() - SESSION_IDLE_MS;
+    for (const { transport, seen } of sessions.values()) {
+      if (seen < cutoff) {
+        void transport.close();
+      }
+    }
+  }, Math.min(SESSION_IDLE_MS, 3600 * 1000)).unref();
 
   createServer((req, res) => {
     if (!req.url?.startsWith("/mcp")) {
@@ -103,7 +119,11 @@ async function serveHttp(host: string, port: number): Promise<void> {
         const raw = Buffer.concat(chunks).toString();
         const body = raw ? JSON.parse(raw) : undefined;
         const sessionId = req.headers["mcp-session-id"] as string | undefined;
-        const transport = sessionId ? sessions.get(sessionId) : await openSession();
+        const session = sessionId ? sessions.get(sessionId) : undefined;
+        if (session) {
+          session.seen = Date.now();
+        }
+        const transport = sessionId ? session?.transport : await openSession();
         if (!transport) {
           res.writeHead(404).end();
           return;

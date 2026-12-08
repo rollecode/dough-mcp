@@ -3,6 +3,7 @@
 ### 2.0.1: 2026-12-08
 
 * Fix leaked connections hanging the server
+* Close sessions left idle for 24 hours
 
 ### 2.0.0: 2026-10-01
 

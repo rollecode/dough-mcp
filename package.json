@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "node --test",
+    "test": "npm run build && node --test",
     "serve": "node auth-server.cjs",
     "set-password": "node set-password.cjs"
   },
