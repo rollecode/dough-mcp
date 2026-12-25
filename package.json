@@ -1,6 +1,6 @@
 {
   "name": "dough-mcp",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "MCP server for the Dough personal finance app - every tool of the Dough instance it points at, over stdio (Claude Code) or a remote HTTP transport (claude.ai connector)",
   "type": "module",
   "bin": {
